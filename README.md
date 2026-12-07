@@ -1,258 +1,167 @@
-# ShopNova — Full-Stack E-Commerce Application
+# ShopNova — Full-Stack E-Commerce Platform
 
-ShopNova is a full-stack e-commerce application built with **Next.js 16 (App Router)**, **React 19**, **TypeScript**, **MongoDB (Mongoose)**, **Razorpay integration**, and **Tailwind CSS v4**.
+![Next.js](https://img.shields.io/badge/Next.js-16.3.4-000000?style=flat-square&logo=nextdotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose_9.9-47A248?style=flat-square&logo=mongodb&logoColor=white)
+![Razorpay](https://img.shields.io/badge/Razorpay-Test_%2F_Mock_Mode-0C2451?style=flat-square&logo=razorpay&logoColor=white)
+![Status](https://img.shields.io/badge/Status-Live_Portfolio_Deployment-2EA043?style=flat-square)
 
-The project brings together a customer storefront, authentication, cart and checkout flows, order management, and an admin control center. It is documented as a portfolio and development project; the included demo OTP and test/mock payment configuration are not production-ready.
+**Live Demo:** [https://shopnova-omega.vercel.app](https://shopnova-omega.vercel.app)
 
----
-
-## 🚀 Features
-
-### 🛒 Customer Storefront
-- **Product Catalog & Search**: Real-time category filtering, price range filter, stock availability toggle, min-rating filter, debounced search, and sorting (Price Low→High, Price High→Low, Newest, Rating, Popularity, Discount).
-- **Multi-Image Product Gallery**: Thumbnail-based image selector for products with multiple images, brand badges, and stock enforcement (Out of Stock banner when stock = 0).
-- **Guest-to-User Cart Synchronization**: Seamless guest shopping using `localStorage` that automatically syncs and merges into the user's database cart upon login or registration.
-- **Buy Now (Cart-Independent)**: Instant purchase without altering or clearing the customer's existing cart. The order is flagged `isBuyNow: true` and cart remains 100% intact.
-- **Verified Purchaser Reviews**: Product review submission restricted strictly to authenticated users with a confirmed, paid/delivered order containing the item. Non-buyers receive: `"Only verified buyers can review this product."` (403 Forbidden).
-- **4-Step Checkout Experience**: Delivery Address → Order Review → Payment Method → Confirmation. Includes saved address selection with Home/Work/Other badges and inline "Add New Address" form.
-- **Razorpay & Payment Mode Flexibility**: Support for real Razorpay test payments or explicit `PAYMENT_MODE=mock` for standalone development testing.
-- **Idempotent Payment Verification**: Server-side HMAC SHA256 signature verification preventing duplicate stock deduction or repeated order fulfillment on duplicate/retried requests.
-- **Order History & Timeline Tracking**: Itemized order summary, payment status badge, visual fulfillment status timeline (Placed → Paid → Processing → Shipped → Delivered), cancellation display, and "Print / Save Invoice" button.
-- **Profile & Address Management**: Edit name and phone, manage saved addresses (Add/Edit/Delete/Set Default) with Home/Work/Other label badges.
-
-### 🔐 Authentication & OTP Verification
-- **OTP-Based Registration Flow**: Register → Enter OTP → Account Activated → Session Established.
-- **6-Digit OTP** with SHA-256 HMAC hashing and timing-safe comparison (`crypto.timingSafeEqual`).
-- **OTP Expiry**: 10 minutes.
-- **Rate Limiting**: Maximum 5 verification attempts per OTP. 60-second cooldown between resend requests.
-- **Unverified Account Protection**: Login is blocked for unverified accounts with automatic redirect to the OTP verification screen.
-- **Common Login Page**: One login page for both customers and admins. The database `role` field determines access level.
-
-> ⚠️ **Demo OTP Mode**: For development and placement evaluation purposes, the OTP is hardcoded to **`123456`**. No SMTP/SMS integration is active. **This must be replaced with a real email/SMS OTP provider for production deployment.**
-
-### 🛡️ Admin Management Control Center (`/admin`)
-- **Real Database Aggregation Dashboard**: MongoDB `$group` and `$facet` aggregation pipelines calculating total revenue (from paid orders), confirmed order counts, customer totals, low stock counts, and revenue trends.
-- **Product Management (CRUD)**: Create, edit, and soft-delete products. Server-side validation enforcing non-negative prices/stock and MRP ≥ Price.
-- **Order Fulfillment Control**: State machine validating order status transitions (PENDING → CONFIRMED → PROCESSING → SHIPPED → DELIVERED / CANCELLED). Disallows invalid state reversals.
-- **Dedicated Inventory Experience (`/admin/inventory`)**: Real-time stock monitor, low-stock alerts (≤ 5 units), out-of-stock indicators, and inline atomic stock updating.
-- **User Directory & Role Toggle**: View customer accounts and delegate Administrator access.
-- **Server-Side Admin RBAC**: Every `/api/admin/*` endpoint and `/admin` page enforces JWT authentication combined with database user lookup (`user.role === 'admin'`). Normal users cannot see or access the Admin Panel link.
+ShopNova is a full-stack e-commerce web application built with **Next.js 16 (App Router)**, **React 19**, **TypeScript**, **MongoDB (Mongoose)**, **Razorpay**, and **Tailwind CSS v4**. It implements a complete customer shopping journey alongside an RBAC-protected `/admin` operations console.
 
 ---
 
-## 🛠️ Technology Stack
+## Project Status
+
+- **Status:** Live portfolio deployment on Vercel ([shopnova-omega.vercel.app](https://shopnova-omega.vercel.app)).
+- **Scope Note:** Configured for portfolio demonstration and placement evaluation. Registration uses a hardcoded demo OTP (`123456` — no SMTP/SMS provider connected) and supports either Razorpay Test Mode or explicit `PAYMENT_MODE=mock`.
+
+---
+
+## Key Features
+
+### Customer Storefront
+- **Catalog Filtering & Search:** Filter by category, price range, stock availability, and minimum rating; debounced search and multi-criteria sorting (price, newest, rating, popularity, discount).
+- **Product Details & Verified Reviews:** Multi-image gallery, stock enforcement, and review submission restricted strictly to authenticated buyers with a confirmed paid/delivered order containing the product (`403 Forbidden` otherwise).
+- **Guest-to-User Cart Sync:** `localStorage` guest cart automatically merges into the persisted MongoDB cart upon login or registration (`/api/cart/sync`).
+- **Cart-Independent Buy Now:** Instant checkout flagged `isBuyNow: true` without altering or clearing the customer's existing cart.
+- **4-Step Checkout & Payment Flexibility:** Saved address selection/creation (`Home` / `Work` / `Other`), order review, and Razorpay Test Mode or explicit `PAYMENT_MODE=mock` checkout.
+- **Order Tracking & Printable Invoices:** Visual order status timeline (`Placed → Paid → Processing → Shipped → Delivered`) and invoice printing.
+
+### Authentication & Security
+- **OTP Registration Flow:** Register → Verify 6-digit OTP → Account activated → HTTP-only JWT cookie issued.
+- **Cryptographic Controls:** Passwords hashed with `bcryptjs`; OTPs hashed with HMAC-SHA256 and verified using `crypto.timingSafeEqual`, with 10-minute expiry, 5-attempt limit, and 60-second resend cooldown.
+- **Unverified Login Protection:** Blocks login for unverified accounts and redirects to `/verify-otp`.
+
+### Admin Control Center (`/admin`)
+- **Database Aggregation Dashboard:** MongoDB `$group` and `$facet` pipelines computing total paid revenue, confirmed order counts, customer counts, low-stock alerts, and revenue trends.
+- **Product & Inventory Management:** CRUD operations with soft delete, server-side validation (`MRP >= Price`), low-stock badges (`<= 5` units), and inline atomic stock updates.
+- **Order Fulfillment State Machine:** Enforces valid transitions (`PENDING → CONFIRMED → PROCESSING → SHIPPED → DELIVERED / CANCELLED`).
+- **Server-Side Admin RBAC:** Every `/admin` page and `/api/admin/*` endpoint verifies both the JWT session and database `user.role === 'admin'`.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Client[Next.js App Router UI] --> Auth[JWT + HMAC OTP Auth]
+    Client --> StoreAPI[Storefront & Order APIs]
+    Client --> AdminAPI[RBAC Admin APIs]
+    StoreAPI --> Pay[Razorpay / Mock Payment]
+    Pay --> Verify[HMAC-SHA256 Verify + Atomic Stock $inc]
+    Auth --> Mongo[(MongoDB / Mongoose)]
+    StoreAPI --> Mongo
+    AdminAPI --> Mongo
+    Verify --> Mongo
+```
+
+### Folder Structure
+
+```text
+shopnova/
+├── scripts/
+│   ├── seed.js                        # Seeds categories, products, users, addresses, reviews & orders
+│   ├── verify-admin-flow.js           # Automated admin RBAC & management API checks
+│   ├── verify-checkout-flow.js        # Automated checkout & payment verification checks
+│   └── e2e-complete-customer-flow.js  # Full customer journey verification script
+├── src/
+│   ├── app/
+│   │   ├── (auth)/                    # Login, register, verify-otp pages
+│   │   ├── admin/                     # Admin dashboard, products, orders, users, inventory
+│   │   ├── api/                       # Route handlers (auth, admin, addresses, cart, categories, orders, payment, products, seed)
+│   │   ├── cart/ checkout/ orders/ order-success/ products/ profile/
+│   │   └── page.tsx                   # Storefront homepage
+│   ├── components/                    # Navbar, Footer, ProductCard, RazorpayScript
+│   ├── context/                       # AuthContext, CartContext
+│   ├── lib/                           # db.ts, auth.ts, otp.ts, razorpay.ts, utils.ts
+│   └── models/                        # Mongoose schemas (User, Product, Order, Cart, Address, Category, Payment)
+└── package.json
+```
+
+---
+
+## Technology Stack
 
 | Layer | Technology |
-|---|---|
-| **Framework** | Next.js 16 (App Router) & React 19 |
-| **Language** | TypeScript & Node.js |
-| **Database** | MongoDB with Mongoose ODM |
-| **Authentication** | JWT (HTTP-only cookies) + Bcryptjs password hashing + SHA-256 HMAC OTP |
-| **Payment** | Razorpay Node.js SDK & HMAC SHA256 Signature Verification |
+| :--- | :--- |
+| **Framework** | Next.js 16.3.4 (App Router), React 19.2.8 |
+| **Language** | TypeScript 5, Node.js |
+| **Database** | MongoDB with Mongoose 9.9.4 |
+| **Auth & Security** | JWT (HTTP-only cookies), `bcryptjs`, HMAC-SHA256 OTP (`crypto.timingSafeEqual`) |
+| **Payments** | Razorpay Node.js SDK 2.9.8 + HMAC-SHA256 verification (with explicit `mock` mode) |
 | **Styling** | Tailwind CSS v4, Lucide Icons |
 
 ---
 
-## 📁 Folder Structure
+## API Overview
 
-```
-shopnova/
-├── scripts/
-│   └── seed.js                    # Database seeding script
-├── src/
-│   ├── app/
-│   │   ├── (auth)/                # Auth pages (login, register, verify-otp)
-│   │   ├── admin/                 # Admin dashboard, products, orders, users, inventory
-│   │   ├── api/
-│   │   │   ├── admin/             # Admin API routes (RBAC protected)
-│   │   │   ├── auth/              # Register, login, verify-otp, resend-otp, me
-│   │   │   ├── addresses/         # Address CRUD API
-│   │   │   ├── cart/              # Cart API
-│   │   │   ├── categories/        # Categories API
-│   │   │   ├── orders/            # Customer order API
-│   │   │   ├── payment/           # Payment creation & verification
-│   │   │   └── products/          # Product listing & reviews API
-│   │   ├── cart/                  # Cart page
-│   │   ├── checkout/              # 4-step checkout page
-│   │   ├── orders/                # Customer order history & detail
-│   │   ├── order-success/         # Post-payment confirmation
-│   │   ├── products/              # Catalog listing & product detail
-│   │   ├── profile/               # Profile & address management
-│   │   ├── layout.tsx             # Root layout
-│   │   └── page.tsx               # Homepage
-│   ├── components/                # Shared components (Navbar, ProductCard, Footer)
-│   ├── context/                   # AuthContext, CartContext
-│   ├── lib/                       # Database, auth helpers, OTP utilities
-│   └── models/                    # Mongoose schemas (User, Product, Order, Cart, Address, Category, Payment)
-├── .env.local                     # Environment configuration
-├── package.json
-└── tsconfig.json
+| Domain | Endpoints |
+| :--- | :--- |
+| **Auth** | `POST /api/auth/register`, `POST /api/auth/verify-otp`, `POST /api/auth/resend-otp`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET / PATCH /api/auth/me` |
+| **Storefront & Cart** | `GET /api/products`, `GET /api/products/[id]`, `POST /api/products/[id]/reviews`, `GET /api/categories`, `GET / POST /api/cart`, `POST /api/cart/sync` |
+| **Orders & Payments** | `GET / POST /api/addresses`, `PATCH / DELETE /api/addresses/[id]`, `GET / POST /api/orders`, `GET /api/orders/[id]`, `POST /api/payment/create-order`, `POST /api/payment/verify` |
+| **Admin (RBAC)** | `GET /api/admin/stats`, `GET / POST /api/admin/products`, `PATCH / DELETE /api/admin/products/[id]`, `GET /api/admin/orders`, `PATCH /api/admin/orders/[id]/status`, `GET /api/admin/inventory`, `GET /api/admin/users`, `PATCH /api/admin/users/[id]` |
+
+---
+
+## Setup Instructions
+
+### Prerequisites
+- Node.js 18+ and npm
+- MongoDB (local instance or MongoDB Atlas connection string)
+
+### 1. Clone & Install
+```bash
+git clone https://github.com/UmerTukdi/shopnova.git
+cd shopnova
+npm install
 ```
 
----
-
-## 📊 Database Models
-
-| Model | Key Fields |
-|---|---|
-| **User** | `name`, `email` (unique), `password` (hashed, select: false), `role` ('user' \| 'admin'), `phone`, `isVerified`, `otpHash` (select: false), `otpExpiresAt`, `otpAttempts`, `otpLastSentAt`, `avatar` |
-| **Product** | `name`, `slug`, `description`, `brand`, `category`, `tags`, `price`, `originalPrice` (MRP), `discount`, `stock`, `image`, `images[]`, `rating`, `numReviews`, `reviews[]`, `featured`, `isBestSeller`, `isDeleted` |
-| **Order** | `orderNumber`, `user`, `items[]`, `shippingAddress` (snapshot), `itemsPrice`, `taxPrice`, `shippingPrice`, `totalPrice`, `paymentStatus`, `orderStatus`, `paymentResult`, `isBuyNow` |
-| **Cart** | `user` (ref), `items[]` (`product` ref, `quantity`) |
-| **Address** | `user` (ref), `fullName`, `phone`, `addressLine1`, `addressLine2`, `city`, `state`, `postalCode`, `country`, `isDefault`, `label` ('Home' \| 'Work' \| 'Other') |
-| **Category** | `name`, `slug`, `description`, `image` |
-| **Payment** | `order` (ref), `user` (ref), `razorpayOrderId`, `amount`, `currency`, `status` |
-
----
-
-## 🔗 API Routes
-
-### Authentication
-| Method | Route | Description |
-|---|---|---|
-| POST | `/api/auth/register` | Register new account (sets `isVerified: false`, generates OTP hash) |
-| POST | `/api/auth/verify-otp` | Verify OTP, activate account, issue JWT session |
-| POST | `/api/auth/resend-otp` | Resend OTP with 60s cooldown |
-| POST | `/api/auth/login` | Login (blocks unverified accounts) |
-| GET | `/api/auth/me` | Get current user |
-| PATCH | `/api/auth/me` | Update profile (name, phone) |
-
-### Customer
-| Method | Route | Description |
-|---|---|---|
-| GET/POST | `/api/cart` | Get or update cart |
-| GET/POST | `/api/addresses` | List or create addresses |
-| PATCH/DELETE | `/api/addresses/[id]` | Update or delete address |
-| POST | `/api/orders` | Create order (supports cart and Buy Now) |
-| GET | `/api/orders` | List user's orders |
-| GET | `/api/orders/[id]` | Get order details |
-| POST | `/api/payment/create` | Create Razorpay/mock payment |
-| POST | `/api/payment/verify` | Verify payment & deduct stock (idempotent) |
-| GET | `/api/products` | List products with filters |
-| GET | `/api/products/[id]` | Get product detail |
-| POST | `/api/products/[id]/reviews` | Submit review (verified buyers only) |
-| GET | `/api/categories` | List categories |
-
-### Admin (RBAC Protected)
-| Method | Route | Description |
-|---|---|---|
-| GET | `/api/admin/stats` | Dashboard aggregation metrics |
-| GET/POST | `/api/admin/products` | List or create products |
-| PATCH/DELETE | `/api/admin/products/[id]` | Update or soft-delete products |
-| GET | `/api/admin/orders` | List all orders |
-| PATCH | `/api/admin/orders/[id]/status` | Update order status (state machine) |
-| GET | `/api/admin/inventory` | Inventory summary & stock levels |
-| GET | `/api/admin/users` | List all users |
-| PATCH | `/api/admin/users/[id]` | Toggle user role |
-
----
-
-## 🔐 Authentication Architecture
-
-1. **Registration**: User submits name/email/password → Account created with `isVerified: false` → OTP hash stored in DB → Redirect to `/verify-otp`.
-2. **OTP Verification**: User enters 6-digit OTP → Server compares using timing-safe HMAC → On success: `isVerified: true`, JWT cookie issued, session established.
-3. **Login**: Password validated → `isVerified` checked → If unverified, 403 with redirect to OTP screen → If verified, JWT cookie issued.
-4. **Admin RBAC**: JWT decoded → User fetched from DB → `role === 'admin'` checked → Access granted or 403.
-
----
-
-## 💳 Payment Architecture
-
-### Payment Modes
-
-Set via `PAYMENT_MODE` environment variable:
-
-- **`razorpay`** (default): Real Razorpay test mode integration. Requires `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.
-- **`mock`**: Instant payment simulation for development. Must be **explicitly configured** — never silently activated.
-
-### Payment Flow
-1. Customer completes checkout → POST `/api/payment/create` → Razorpay order created (or mock order).
-2. Client-side Razorpay modal opens → Customer completes payment.
-3. POST `/api/payment/verify` → HMAC SHA256 signature verification → Stock deduction (atomic `$inc` with `$gte` guard) → Order marked `PAID`.
-4. **Idempotency**: If `order.paymentStatus === 'PAID'`, returns success immediately without re-running stock deduction.
-5. **Buy Now Independence**: If `order.isBuyNow === true`, the customer's database cart is never touched.
-
----
-
-## 🔐 Environment Variables (`.env.local`)
+### 2. Configure Environment
+Create `.env.local` in the repository root:
 
 ```env
-# Database
 MONGODB_URI=mongodb://127.0.0.1:27017/shopnova
-
-# JWT Authentication
 JWT_SECRET=replace_with_a_long_random_secret
 
-# Payment Mode Configuration ('razorpay' | 'mock')
-PAYMENT_MODE=razorpay
+# 'razorpay' (Test Mode) or 'mock' (local standalone simulation)
+PAYMENT_MODE=mock
 
-# Razorpay Test Credentials (Required when PAYMENT_MODE=razorpay)
+# Required when PAYMENT_MODE=razorpay
 NEXT_PUBLIC_RAZORPAY_KEY_ID=rzp_test_YourKeyId
 RAZORPAY_KEY_ID=rzp_test_YourKeyId
 RAZORPAY_KEY_SECRET=YourRazorpaySecretKey
 ```
 
----
-
-## 🚦 Getting Started
-
-### 1. Install Dependencies
-```bash
-npm install
-```
-
-### 2. Configure Environment
-Create `.env.local` in the repository root and add the variables above. Keep this file local; it is ignored by Git.
-
-### 3. Seed Database
-Populate MongoDB with default accounts, product catalog across 5 categories, sample reviews, addresses, and historical orders:
+### 3. Seed Database & Run
 ```bash
 npm run seed
-```
-
-### 4. Run Development Server
-```bash
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open [http://localhost:3000](http://localhost:3000).
 
----
-
-## 👤 Demo Credentials
-
+### Seeded Demo Accounts & OTP
 | Role | Email | Password |
-|---|---|---|
+| :--- | :--- | :--- |
 | **Admin** | `admin@shopnova.com` | `Admin@123` |
 | **Customer** | `user@shopnova.com` | `User@123` |
 | **Demo** | `demo@shopnova.com` | `Demo@123` |
 
-### Demo OTP
-
-> **`123456`** — This is the hardcoded demo OTP for development and placement evaluation **only**. It must be replaced with a real email/SMS OTP provider (e.g., Twilio, SendGrid, AWS SES) before any production deployment.
+- **Demo OTP:** `123456` (development/evaluation only; replace with SMTP/SMS delivery before production use).
 
 ---
 
-## 🧪 Quality Control
+## Verification & Quality Checks
 
 ```bash
-# ESLint (Target: 0 errors, 0 warnings)
+# Lint & production build
 npm run lint
-
-# Production Build Verification
 npm run build
 
-# Database Seeding
-npm run seed
+# Optional API flow checks (run while dev server is active on localhost:3000)
+node scripts/verify-admin-flow.js
+node scripts/verify-checkout-flow.js
+node scripts/e2e-complete-customer-flow.js
 ```
-
----
-
-## 🔒 Security Notes
-
-- Passwords are hashed with **bcryptjs** (12 salt rounds) and never stored in plaintext.
-- OTPs are hashed with **HMAC SHA-256** and verified using **timing-safe comparison** to prevent timing attacks.
-- JWT tokens are stored in **HTTP-only, secure cookies** — inaccessible to client-side JavaScript.
-- All admin API routes enforce **server-side RBAC** — role verification happens at the database level, not just the frontend.
-- Payment verification uses **Razorpay HMAC SHA256 signature verification** to prevent payment tampering.
-- Stock deduction uses **atomic MongoDB operations** (`$inc` with `$gte` guard) with full rollback on partial failures.
-- The `password` and `otpHash` fields are excluded from all queries by default (`select: false`).
